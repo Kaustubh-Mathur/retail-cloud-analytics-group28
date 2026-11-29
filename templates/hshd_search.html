@@ -1,83 +1,132 @@
 {% extends "base.html" %}
+{% macro show(x) %}{{ '—' if x is none or x != x else x }}{% endmacro %}
+{% macro tc(x) %}{{ '—' if x is none or x != x else (x|string|title) }}{% endmacro %}
+{% macro yn(x) %}{{ 'Yes' if x == 'Y' else ('No' if x == 'N' else '—') }}{% endmacro %}
 {% block content %}
-<div class="card shadow-sm mb-4">
-  <div class="card-body">
-    <h4 class="mb-3">Household Transaction Lookup</h4>
-    <form method="POST" class="row g-3 align-items-center">
-      <div class="col-auto">
-        <label for="hshd_num" class="col-form-label fw-bold">Enter HSHD_NUM:</label>
-      </div>
-      <div class="col-auto">
-        <input type="number" id="hshd_num" name="hshd_num" class="form-control" value="{{ hshd_num }}" required>
-      </div>
-      <div class="col-auto">
-        <button type="submit" class="btn btn-primary">Search</button>
-      </div>
-      <div class="col-auto text-muted">
-        Showing <strong>{{ records|length }}</strong> joined rows for <strong>HSHD_NUM = {{ hshd_num }}</strong> (Sorted by HSHD_NUM → BASKET_NUM → DATE → PRODUCT_NUM → DEPARTMENT → COMMODITY)
-      </div>
-    </form>
+<style>
+  .stat { padding: 1rem 1.25rem; }
+  .stat .label { color: var(--muted); font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .stat .value { font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; }
+  .profile { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .profile .item { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: .45rem .75rem; font-size: .875rem; }
+  .profile .item span { color: var(--muted); margin-right: .35rem; }
+  .table-wrap { max-height: 70vh; overflow: auto; border-top: 1px solid var(--line); }
+  .tx-table { font-size: .84rem; margin: 0; }
+  .tx-table thead th {
+    position: sticky; top: 0; z-index: 1; background: #f8fafc; color: #334155;
+    font-weight: 600; white-space: nowrap; border-bottom: 1px solid var(--line); padding: .6rem .75rem;
+  }
+  .tx-table td { white-space: nowrap; padding: .5rem .75rem; border-color: #f1f5f9; }
+  .tx-table tbody tr:hover td { background: #f8fbff; }
+  .tx-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; background: #eef2ff; color: #3730a3; }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h2 class="page-title">Household Transaction Lookup</h2>
+    <div class="text-muted">Every purchase a household made in the analysis window, joined with its demographics and product details.</div>
   </div>
+  <form method="POST" class="d-flex align-items-end gap-2">
+    <div>
+      <label for="hshd_num" class="form-label small fw-semibold text-muted mb-1">Household number</label>
+      <input type="number" min="1" id="hshd_num" name="hshd_num" class="form-control" style="width: 180px" value="{{ hshd_num }}" placeholder="e.g. 10" required>
+    </div>
+    <button type="submit" class="btn btn-primary px-4">Search</button>
+  </form>
 </div>
 
 {% if records %}
-<div class="table-responsive bg-white shadow-sm rounded p-2">
-  <table class="table table-striped table-hover table-sm align-middle">
-    <thead class="table-dark">
-      <tr>
-        <th>HSHD_NUM</th>
-        <th>BASKET_NUM</th>
-        <th>DATE</th>
-        <th>PRODUCT_NUM</th>
-        <th>DEPARTMENT</th>
-        <th>COMMODITY</th>
-        <th>SPEND</th>
-        <th>UNITS</th>
-        <th>STORE_R</th>
-        <th>WEEK</th>
-        <th>YEAR</th>
-        <th>L</th>
-        <th>AGE_RANGE</th>
-        <th>MARITAL</th>
-        <th>INCOME_RANGE</th>
-        <th>HOMEOWNER</th>
-        <th>COMPOSITION</th>
-        <th>HH_SIZE</th>
-        <th>CHILDREN</th>
-        <th>BRAND_TY</th>
-        <th>ORGANIC</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r in records %}
-      <tr>
-        <td>{{ r.HSHD_NUM }}</td>
-        <td>{{ r.BASKET_NUM }}</td>
-        <td>{{ r.DATE }}</td>
-        <td>{{ r.PRODUCT_NUM }}</td>
-        <td>{{ r.DEPARTMENT }}</td>
-        <td>{{ r.COMMODITY }}</td>
-        <td>${{ "%.2f"|format(r.SPEND) }}</td>
-        <td>{{ r.UNITS }}</td>
-        <td>{{ r.STORE_R }}</td>
-        <td>{{ r.WEEK_NUM }}</td>
-        <td>{{ r.YEAR }}</td>
-        <td>{{ r.L }}</td>
-        <td>{{ r.AGE_RANGE }}</td>
-        <td>{{ r.MARITAL }}</td>
-        <td>{{ r.INCOME_RANGE }}</td>
-        <td>{{ r.HOMEOWNER }}</td>
-        <td>{{ r.HSHD_COMPOSITION }}</td>
-        <td>{{ r.HH_SIZE }}</td>
-        <td>{{ r.CHILDREN }}</td>
-        <td>{{ r.BRAND_TY }}</td>
-        <td>{{ r.NATURAL_ORGANIC_FLAG }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+{% set first = records[0] %}
+{% set baskets = records|map(attribute='BASKET_NUM')|unique|list|length %}
+{% set spend = records|sum(attribute='SPEND') %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card stat"><div class="label">Household</div><div class="value">#{{ hshd_num }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat"><div class="label">Line items</div><div class="value">{{ "{:,}".format(records|length) }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat"><div class="label">Baskets</div><div class="value">{{ baskets }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat"><div class="label">Total spend</div><div class="value">${{ "{:,.2f}".format(spend) }}</div></div></div>
+</div>
+
+<div class="card p-3 mb-3">
+  <div class="card-title-sm">Household profile</div>
+  <div class="profile">
+    <div class="item"><span>Loyalty member</span>{{ yn(first.L) }}</div>
+    <div class="item"><span>Age</span>{{ show(first.AGE_RANGE) }}</div>
+    <div class="item"><span>Marital status</span>{{ show(first.MARITAL) }}</div>
+    <div class="item"><span>Income</span>{{ show(first.INCOME_RANGE) }}</div>
+    <div class="item"><span>Housing</span>{{ show(first.HOMEOWNER) }}</div>
+    <div class="item"><span>Composition</span>{{ show(first.HSHD_COMPOSITION) }}</div>
+    <div class="item"><span>Household size</span>{{ show(first.HH_SIZE) }}</div>
+    <div class="item"><span>Children</span>{{ show(first.CHILDREN) }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="d-flex flex-wrap justify-content-between align-items-center px-3 py-2 gap-2">
+    <div class="card-title-sm mb-0">Purchases</div>
+    <div class="small text-muted">Sorted by household, basket, date, product number, department and commodity</div>
+  </div>
+  <div class="table-wrap">
+    <table class="table tx-table">
+      <thead>
+        <tr>
+          <th title="HSHD_NUM">Household</th>
+          <th title="BASKET_NUM">Basket</th>
+          <th title="DATE">Date</th>
+          <th title="PRODUCT_NUM">Product #</th>
+          <th title="DEPARTMENT">Department</th>
+          <th title="COMMODITY">Commodity</th>
+          <th class="num" title="SPEND">Spend</th>
+          <th class="num" title="UNITS">Units</th>
+          <th title="STORE_R">Store Region</th>
+          <th class="num" title="WEEK_NUM">Week</th>
+          <th class="num" title="YEAR">Year</th>
+          <th title="L">Loyalty</th>
+          <th title="AGE_RANGE">Age Range</th>
+          <th title="MARITAL">Marital Status</th>
+          <th title="INCOME_RANGE">Income Range</th>
+          <th title="HOMEOWNER">Homeowner</th>
+          <th title="HSHD_COMPOSITION">Household Composition</th>
+          <th title="HH_SIZE">Household Size</th>
+          <th title="CHILDREN">Children</th>
+          <th title="BRAND_TY">Brand Type</th>
+          <th title="NATURAL_ORGANIC_FLAG">Natural / Organic</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in records %}
+        <tr>
+          <td>{{ r.HSHD_NUM }}</td>
+          <td>{{ r.BASKET_NUM }}</td>
+          <td>{{ r.DATE }}</td>
+          <td>{{ r.PRODUCT_NUM }}</td>
+          <td><span class="pill">{{ tc(r.DEPARTMENT) }}</span></td>
+          <td>{{ tc(r.COMMODITY) }}</td>
+          <td class="num">${{ "%.2f"|format(r.SPEND) }}</td>
+          <td class="num">{{ r.UNITS }}</td>
+          <td>{{ tc(r.STORE_R) }}</td>
+          <td class="num">{{ show(r.WEEK_NUM) }}</td>
+          <td class="num">{{ show(r.YEAR) }}</td>
+          <td>{{ yn(r.L) }}</td>
+          <td>{{ show(r.AGE_RANGE) }}</td>
+          <td>{{ show(r.MARITAL) }}</td>
+          <td>{{ show(r.INCOME_RANGE) }}</td>
+          <td>{{ show(r.HOMEOWNER) }}</td>
+          <td>{{ show(r.HSHD_COMPOSITION) }}</td>
+          <td>{{ show(r.HH_SIZE) }}</td>
+          <td>{{ show(r.CHILDREN) }}</td>
+          <td>{{ tc(r.BRAND_TY) }}</td>
+          <td>{{ yn(r.NATURAL_ORGANIC_FLAG) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% else %}
-<div class="alert alert-info">No transaction records found for HSHD_NUM = {{ hshd_num }} in the Aug–Dec last-7-days dataset.</div>
+<div class="card p-5 text-center">
+  <div class="fs-5 fw-semibold mb-1">No purchases found for household #{{ hshd_num }}</div>
+  <div class="text-muted">This household has no transactions in the analysis window (the last 7 days of each August–December month). Try another number, such as 10.</div>
+</div>
 {% endif %}
 {% endblock %}

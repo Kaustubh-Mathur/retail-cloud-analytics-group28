@@ -1,74 +1,71 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h3>Retail Analytics Dashboard (Aug–Dec Window)</h3>
-  <form method="GET" class="d-flex align-items-center gap-2">
-    <label class="fw-bold">Filter Region:</label>
-    <select name="region" class="form-select form-select-sm" onchange="this.form.submit()">
-      <option value="ALL" {% if selected_region == 'ALL' %}selected{% endif %}>All Regions</option>
-      {% for reg in regions %}
-      <option value="{{ reg }}" {% if selected_region == reg %}selected{% endif %}>{{ reg }}</option>
-      {% endfor %}
-    </select>
-  </form>
+<style>
+  .kpi { padding: 1.1rem 1.25rem; border-left: 4px solid var(--kpi, #2563eb); }
+  .kpi .label { color: var(--muted); font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .kpi .value { font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; margin-top: .15rem; }
+  .kpi .note { color: var(--muted); font-size: .8rem; }
+  .chart-card { padding: 1.1rem 1.25rem 1.25rem; height: 100%; }
+  .chart-card h5 { font-size: .95rem; font-weight: 600; margin-bottom: .9rem; }
+  .donut-wrap { max-width: 340px; margin: 0 auto; }
+  .region-tabs .btn { border-radius: 999px; font-weight: 600; padding: .3rem .9rem; }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h2 class="page-title">Retail Analytics Dashboard</h2>
+    <div class="text-muted">Last 7 days of each August–December month · Showing <strong>{{ 'all regions' if selected_region == 'ALL' else selected_region|title + ' region' }}</strong></div>
+  </div>
+  <div class="region-tabs d-flex flex-wrap gap-2" role="group" aria-label="Filter by region">
+    <a class="btn btn-sm {{ 'btn-dark' if selected_region == 'ALL' else 'btn-outline-secondary' }}" href="{{ url_for('dashboard', region='ALL') }}">All regions</a>
+    {% for reg in regions %}
+    <a class="btn btn-sm {{ 'btn-dark' if selected_region == reg else 'btn-outline-secondary' }}" href="{{ url_for('dashboard', region=reg) }}">{{ reg|title }}</a>
+    {% endfor %}
+  </div>
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-md-3">
-    <div class="card shadow-sm text-center p-3">
-      <div class="text-muted small">Total Sales</div>
-      <h3 class="text-primary mb-0">${{ "{:,.2f}".format(total_sales) }}</h3>
+  <div class="col-6 col-lg-3">
+    <div class="card kpi" style="--kpi:#0d6efd">
+      <div class="label">Total sales</div>
+      <div class="value">${{ "{:,.2f}".format(total_sales) }}</div>
+      <div class="note">Sum of spend</div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card shadow-sm text-center p-3">
-      <div class="text-muted small">Total Visits (Baskets)</div>
-      <h3 class="text-success mb-0">{{ "{:,}".format(total_baskets) }}</h3>
+  <div class="col-6 col-lg-3">
+    <div class="card kpi" style="--kpi:#198754">
+      <div class="label">Total visits</div>
+      <div class="value">{{ "{:,}".format(total_baskets) }}</div>
+      <div class="note">Distinct baskets</div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card shadow-sm text-center p-3">
-      <div class="text-muted small">Avg Spend / Visit</div>
-      <h3 class="text-dark mb-0">${{ "%.2f"|format(spend_per_visit) }}</h3>
+  <div class="col-6 col-lg-3">
+    <div class="card kpi" style="--kpi:#212529">
+      <div class="label">Avg spend per visit</div>
+      <div class="value">${{ "%.2f"|format(spend_per_visit) }}</div>
+      <div class="note">Sales ÷ visits</div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card shadow-sm text-center p-3">
-      <div class="text-muted small">Avg Units / Visit</div>
-      <h3 class="text-info mb-0">{{ "%.2f"|format(units_per_visit) }}</h3>
+  <div class="col-6 col-lg-3">
+    <div class="card kpi" style="--kpi:#0dcaf0">
+      <div class="label">Avg units per visit</div>
+      <div class="value">{{ "%.2f"|format(units_per_visit) }}</div>
+      <div class="note">Units ÷ visits</div>
     </div>
   </div>
 </div>
 
-<div class="row g-4 mb-4">
-  <div class="col-md-6">
-    <div class="card shadow-sm p-3">
-      <h5>Spend by Top Departments</h5>
-      <canvas id="deptChart"></canvas>
-    </div>
-  </div>
-  <div class="col-md-6">
-    <div class="card shadow-sm p-3">
-      <h5>Seasonal Spend Trend (Aug–Dec)</h5>
-      <canvas id="monthChart"></canvas>
-    </div>
-  </div>
-  <div class="col-md-6">
-    <div class="card shadow-sm p-3">
-      <h5>Total Spend by Household Income Range</h5>
-      <canvas id="incomeChart"></canvas>
-    </div>
-  </div>
-  <div class="col-md-6">
-    <div class="card shadow-sm p-3">
-      <h5>Private Label vs. National Brand Spend</h5>
-      <canvas id="brandChart"></canvas>
-    </div>
-  </div>
+<div class="row g-4 mb-2">
+  <div class="col-lg-6"><div class="card chart-card"><h5>Spend by Top Departments</h5><canvas id="deptChart"></canvas></div></div>
+  <div class="col-lg-6"><div class="card chart-card"><h5>Seasonal Spend Trend (Aug–Dec)</h5><canvas id="monthChart"></canvas></div></div>
+  <div class="col-lg-6"><div class="card chart-card"><h5>Total Spend by Household Income Range</h5><canvas id="incomeChart"></canvas></div></div>
+  <div class="col-lg-6"><div class="card chart-card"><h5>Private Label vs. National Brand Spend</h5><div class="donut-wrap"><canvas id="brandChart"></canvas></div></div></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+  Chart.defaults.font.family = "Inter, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  Chart.defaults.color = '#475569';
   new Chart(document.getElementById('deptChart'), {
     type: 'bar',
     data: {
